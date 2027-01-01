@@ -16,7 +16,11 @@ class TimerService : Service() {
     private var timerThread: Thread? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int
+    ): Int {
         val duration = intent?.getIntExtra("duration", 3600) ?: 3600
 
         createNotification()
@@ -29,18 +33,35 @@ class TimerService : Service() {
         wakeLock?.acquire((duration + 120L) * 1000L)
 
         timerThread?.interrupt()
+
         timerThread = thread {
             try {
                 Thread.sleep(duration * 1000L)
 
                 if (!Shizuku.pingBinder()) return@thread
 
-                val process = Shizuku.newProcess(
-                    arrayOf("sh", "-c", "input keyevent 26; sleep 60; input keyevent 66"),
+                val method = Shizuku::class.java.getDeclaredMethod(
+                    "newProcess",
+                    Array<String>::class.java,
+                    Array<String>::class.java,
+                    String::class.java
+                )
+
+                method.isAccessible = true
+
+                val process = method.invoke(
+                    null,
+                    arrayOf(
+                        "sh",
+                        "-c",
+                        "input keyevent 26; sleep 60; input keyevent 66"
+                    ),
                     null,
                     null
-                )
+                ) as Process
+
                 process.waitFor()
+
             } catch (_: InterruptedException) {
             } catch (_: Exception) {
             } finally {
